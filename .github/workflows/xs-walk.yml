@@ -1,0 +1,90 @@
+name: xs-walk
+on:
+  push:
+    branches: [proof/xs-walk-1]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: ref to check out and test
+        required: true
+        default: proof/xs-walk-1
+      newtest:
+        description: copy xswalk/fix_test.go.txt into the tree as zz_xswalk_test.go
+        required: true
+        default: "false"
+
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out target ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target || 'proof/xs-walk-1' }}
+          path: src
+      - name: Check out harness branch
+        uses: actions/checkout@v4
+        with:
+          ref: proof/xs-walk-1
+          path: harness
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - name: Install php ruby wcwidth
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq php-cli php-mbstring ruby >/dev/null
+          python3 -m pip install --quiet --break-system-packages wcwidth || python3 -m pip install --quiet wcwidth
+      - name: Versions and tested head
+        run: |
+          go version
+          python3 --version
+          ruby --version
+          php --version | head -1
+          cd src && git log --oneline -3
+      - name: Project suite vet fmt
+        run: |
+          set -e
+          cd src
+          if [ "${{ inputs.newtest }}" = "true" ] && [ -f ../harness/xswalk/fix_test.go.txt ]; then
+            cp ../harness/xswalk/fix_test.go.txt ./zz_xswalk_test.go
+            echo "copied new test as zz_xswalk_test.go"
+          fi
+          echo "--- gofmt (library files must be clean) ---"
+          gofmt -l .
+          bad=$(gofmt -l . | grep -v '^xswalk' || true)
+          if [ -n "$bad" ]; then
+            echo "UNFORMATTED library files:"
+            echo "$bad"
+            exit 1
+          fi
+          echo "--- go vet ---"
+          go vet ./...
+          echo "--- go test ---"
+          go test ./...
+      - name: Differential comparison
+        run: |
+          set -e
+          rm -rf src/xswalk-run
+          cp -r harness/xswalk src/xswalk-run
+          cd src/xswalk-run
+          python3 gen_cases.py cases.jsonl
+          go mod edit -replace github.com/huandu/xstrings=..
+          go mod tidy
+          go run . cases.jsonl go_results.jsonl
+          python3 run.py cases.jsonl py_results.jsonl
+          ruby run.rb cases.jsonl rb_results.jsonl
+          php run.php cases.jsonl php_results.jsonl
+          python3 compare.py cases.jsonl go_results.jsonl py_results.jsonl rb_results.jsonl php_results.jsonl
+          echo "--- diffs.jsonl size and head ---"
+          wc -l diffs.jsonl
+          head -c 4000 diffs.jsonl
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xs-walk-results
+          path: |
+            src/xswalk-run/*.jsonl
+          if-no-files-found: ignore

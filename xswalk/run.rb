@@ -16,7 +16,7 @@ def dec_str(a)
 end
 
 def enc_str(s)
-  { 'b64' => Base64.strict_encode64(s.to_b) }
+  { 'b64' => Base64.strict_encode64(s.b) }
 end
 
 def enc_strs(ss)

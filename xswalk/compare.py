@@ -169,13 +169,16 @@ def main():
             else:
                 stats[fn]["expect-ok"] += 1
 
-        # shuffle property check (permutation of rune units)
+        # shuffle property check: output bytes must be a permutation of input
+        # bytes (units are byte substrings, so any unit order preserves the
+        # byte multiset; reordered bytes may form new valid runes, which the
+        # project documents, so unit multisets are NOT invariant)
         if fn in PROPERTY_FNS and "panic" not in go and "result" in go:
             inb = dec_bytes(c["args"][0])
             outb = dec_bytes(go["result"])
             if inb is not None and outb is not None:
-                if sorted(units(inb)) != sorted(units(outb)):
-                    prop_fails.append((cid, fn, c, go.get("result"), "not a permutation of input units"))
+                if sorted(inb) != sorted(outb):
+                    prop_fails.append((cid, fn, c, go.get("result"), "not a byte permutation of input"))
                     stats[fn]["prop-fail"] += 1
                 else:
                     stats[fn]["prop-ok"] += 1
@@ -214,6 +217,12 @@ def main():
             stats[fn][lang + "-compared"] += 1
             if fn == "RuneWidthBatch":
                 g, l = go.get("result"), lr.get("result")
+                if not isinstance(g, list) or not isinstance(l, list) or len(g) != len(l):
+                    stats[fn][lang + "-mismatch"] += 1
+                    diffs.append({"id": cid, "fn": fn, "kind": "runebatch-len", "lang": lang,
+                                  "range": c["args"][0], "go_len": len(g) if isinstance(g, list) else None,
+                                  "lang_len": len(l) if isinstance(l, list) else None})
+                    continue
                 bad = [(i + c["args"][0][0], gv, lv) for i, (gv, lv) in enumerate(zip(g, l))
                        if lv is not None and gv != lv]
                 if bad:

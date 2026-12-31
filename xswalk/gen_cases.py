@@ -278,6 +278,26 @@ for s in ("", "a", "z", "Z", "9", "zz", "zzz", "999", "Z9", "a_z9", "8a_9",
           "z9", "9z", "Az9", "x_y_z9", b64(b"a\xff"), b64(b"\xff")):
     add("Successor", [s])
 
+# targeted case-mapping edges: digraphs, dotted I, Georgian, ligatures
+for s in ("ǆuro", "ǳungla", "ǅuro", "Ǆuro", "İ", "Iİx", "ı", "ა", "აბგ", "ﬀoo", "ﬁle",
+          "ß", "ẞ", "Σ", "σ", "ς", "ǆǳǅ", "aǆb", "İSTANBUL", "i̇"):
+    add("SwapCase", [s])
+    add("FirstRuneToUpper", [s])
+    add("FirstRuneToLower", [s])
+    add("ToSnakeCase", [s])
+    add("ToCamelCase", [s])
+# more pattern edges
+for p, t in (("a-c", "x-z"), ("a-c", "x"), ("^a-c", "x-z"), ("a-c", ""), ("\\-", "_"),
+             ("---", "_"), ("^", "_"), ("a-a", "b"), ("z-a", "A-Z"), ("0-9", "A-J")):
+    for s in ("abcdef", "hello world", "a-b-c", "xyz 019", "^^^", "---"):
+        add("Translate", [s, p, t])
+        add("Delete", [s, p])
+        add("Count", [s, p])
+        add("Squeeze", [s, p])
+# successor carry edges
+for s in ("9", "99", "999", "z", "zz", "Z", "ZZ", "a9", "9a", "z9z", "9z9", "a-z9", "A_Z_9"):
+    add("Successor", [s])
+
 # ------------------------------------------------------- RuneWidth full sweep
 for start in range(0, 0x110000, 0x10000):
     add("RuneWidthBatch", [[start, min(start + 0x10000, 0x110000)]])
